@@ -34,9 +34,9 @@ async function checkPluginVersion() {
             }
             let lastVersion
             let oldLastVersion = plugin.plugin_latest_version
-			if (plugin.plugin_repository.includes("spigotmc.org")) {
+			if (index.isSpigotRepository(plugin.plugin_repository)) {
 				lastVersion = await index.spigotCheckVersion(plugin.plugin_id);
-			} else if (plugin.plugin_repository.includes("modrinth.com")) {
+			} else if (index.isModrinthRepository(plugin.plugin_repository)) {
 				lastVersion = await index.ModrinthCheckVersion(plugin.plugin_id);
 			}
             else {
