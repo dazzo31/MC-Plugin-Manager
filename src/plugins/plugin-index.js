@@ -7,6 +7,38 @@ const supportedVersions = require("./plugin-version-support.js");
 const { json } = require("stream/consumers");
 const config = require("../config");
 
+const SPIGOT_HOSTS = new Set(["spigotmc.org", "www.spigotmc.org"]);
+const MODRINTH_HOSTS = new Set(["modrinth.com", "www.modrinth.com"]);
+const GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
+
+function parseHttpsUrl(value) {
+	if (typeof value !== "string") {
+		return null;
+	}
+	try {
+		const parsed = new URL(value);
+		if (parsed.protocol !== "https:") {
+			return null;
+		}
+		return parsed;
+	} catch {
+		return null;
+	}
+}
+
+function hasAllowedHost(value, allowedHosts) {
+	const parsed = parseHttpsUrl(value);
+	return parsed !== null && allowedHosts.has(parsed.hostname.toLowerCase());
+}
+
+function isSpigotRepository(value) {
+	return hasAllowedHost(value, SPIGOT_HOSTS);
+}
+
+function isModrinthRepository(value) {
+	return hasAllowedHost(value, MODRINTH_HOSTS);
+}
+
 // const config = require("../config.yaml");
 async function IndexFolder(shouldskip) {
 	const PathToPluginFolder = path.join(await config.GetServerPath(), "plugins");
@@ -111,9 +143,9 @@ async function IndexFolder(shouldskip) {
 						let data = await GetUserPlugins(pluginName);
 						if (data && data.plugin_name) {
 							let lastVersion;
-							if (data.plugin_repository.includes("spigotmc.org")) {
+							if (isSpigotRepository(data.plugin_repository)) {
 								lastVersion = await spigotCheckVersion(data.plugin_id);
-							} else if (data.plugin_repository.includes("modrinth.com")) {
+							} else if (isModrinthRepository(data.plugin_repository)) {
 								lastVersion = await ModrinthCheckVersion(data.plugin_id);
 							}
 							if (!versionNumber) {
@@ -458,11 +490,12 @@ function AddUserLink(plugin_name, file, versionnumber) {
 			resolve(null);
 			return null;
 		}
-		//check if the link is a valid url
-		const urlRegex = /^(http|https):\/\/[^ "]+$/;
-		if (urlRegex.test(link)) {
-			//psigot check
-			if (link.includes("spigotmc.org/resources/")) {
+		//check if the link is a valid https url
+		const parsedUrl = parseHttpsUrl(link);
+		if (parsedUrl) {
+			const hostname = parsedUrl.hostname.toLowerCase();
+			//spigot check
+			if (SPIGOT_HOSTS.has(hostname) && parsedUrl.pathname.startsWith("/resources/")) {
 				const result = await UserSpigotCheck(
 					plugin_name,
 					link,
@@ -473,13 +506,13 @@ function AddUserLink(plugin_name, file, versionnumber) {
 				return;
 			}
 			//Modrinth check
-			if (link.includes("modrinth.com/")) {
+			if (MODRINTH_HOSTS.has(hostname)) {
 				const result = UserModrinthCheck(plugin_name, link, file, versionnumber);
 				resolve(result);
 				return;
 			}
 			//github link
-			if (link.includes("github.com/")) {
+			if (GITHUB_HOSTS.has(hostname)) {
 				const result = UserGithubCheck(plugin_name, link, file, versionnumber);
 				resolve(result);
 				return;
@@ -667,4 +700,6 @@ module.exports = {
 	CheckVersion,
 	ModrinthCheckVersion,
 	spigotCheckVersion,
+	isSpigotRepository,
+	isModrinthRepository,
 };
